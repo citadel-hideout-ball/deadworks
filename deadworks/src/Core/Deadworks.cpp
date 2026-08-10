@@ -2,7 +2,7 @@
 #include "NativeCallbacks.hpp"
 #include "NativeHero.hpp"
 #include "ManagedCallbacks.hpp"
-
+#include "Hooks/bothook.hpp"
 #include "Hooks/CoreHooks.hpp"
 #include "Hooks/Source2GameClients.hpp"
 #include "Hooks/Source2Server.hpp"
@@ -189,6 +189,9 @@ void Deadworks::PostInit() {
                "CCitadelPlayerController::ClientConCommand",
                &hooks::Hook_CCitadelPlayerController_ClientConCommand);
 
+    
+
+    
     // Resolve IGameEventManager2 from a known xref
     {
         auto xref = MemoryDataLoader::Get().GetOffset("g_GameEventManager").value();
@@ -242,6 +245,13 @@ void Deadworks::PostInit() {
     HookInline(hooks::g_ProcessUsercmds,
                "CBasePlayerController::ProcessUsercmds",
                &hooks::Hook_ProcessUsercmds);
+    //bot stuff
+
+    HookInline(hooks::g_PuppetBotInsideLlm,
+               "bot:puppetcommand",
+               &hooks::Hook_Puppet_bot_inside_llm);
+
+
     HookInline(hooks::g_AbilityThink,
                "CCitadelPlayerPawn::AbilityThink",
                &hooks::Hook_AbilityThink);
@@ -252,10 +262,9 @@ void Deadworks::PostInit() {
                "CCitadelPlayerPawn::InitializeHeroOnPawn",
                &hooks::Hook_InitializeHeroOnPawn);
 
-    // Enable A2S_INFO responses on community servers
+
     A2SPatch::Apply();
 
-    // Resolve statics needed by Native* callbacks
     ResolveNativeStatics();
 }
 
@@ -350,6 +359,11 @@ int Deadworks::OnPre_GameEvent(const char *eventName, void *eventPtr) {
     return 0;
 }
 
+//template <typename T>
+//T Deadworks::Diraexokira(T a, T b, T c) {
+//
+//
+//}
 bool Deadworks::OnPre_PostEventAbstract(int msgId, const CNetMessage *pData, uint64 *clientsMask) {
     if (!m_managed.onNetMessageOutgoing || !pData)
         return false;

@@ -32,6 +32,7 @@ namespace deadworks {
 
 class Deadworks {
 public:
+    
     void InitFromAppSystem(CAppSystemDict *pAppSystem);
 
     void PostInit();
@@ -94,6 +95,8 @@ public:
     // InitializeHeroOnPawn - dispatched after the pawn's hero abilities/modifiers
     // have been (re)populated server-side, regardless of which path got us here
     void OnPost_InitializeHeroOnPawn(void *pawn);
+
+  
 
     template <typename T>
     T *GetEntity(CEntityIndex index) {

@@ -20,4 +20,6 @@ class CBaseEntity : public CEntityInstance {
     SCHEMA_FIELD(CModifierProperty *, m_pModifierProp);
     // m_pSubclassVData lives right after m_nSubclassID (CUtlStringToken, 4 bytes)
     SCHEMA_FIELD_OFFSET(CEntitySubclassVDataBase *, m_nSubclassID, 4);
-};
+    
+
+    };

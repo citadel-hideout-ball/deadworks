@@ -93,6 +93,13 @@ struct NativeCallbacks {
     void *(__cdecl *CreateDamageInfo)(void *inflictor, void *attacker, void *ability, float damage, int32_t damageType);
     void(__cdecl *DestroyDamageInfo)(void *info);
     void(__cdecl *TakeDamage)(void *victim, void *info);
+
+    char(__cdecl *BotControl)(void *ptx_bot_controller, void *protobuf_msg, float *bot_flag);
+    void(__cdecl *SetBotState)(uint32_t entityHandle, int32_t ticks, int32_t button1, int32_t button2, int32_t button3,
+        int32_t x_view, int32_t y_view, int32_t forward, int32_t sideways, int32_t x_axis, int32_t y_axis, int32_t x_check, int32_t y_check);
+    int64_t(__cdecl *GetBotState)(uint32_t entityHandle);
+
+
     void(__cdecl *PrecacheHero)(const char *heroName);
     void(__cdecl *RegisterConCommand)(const char *name, const char *description, uint64_t flags);
     void(__cdecl *UnregisterConCommand)(const char *name);

@@ -1,3 +1,6 @@
+#include <unordered_map>
+#include <array>
+
 #include "NativeCallbacks.hpp"
 #include "NativeOffsets.hpp"
 #include "NativeAbility.hpp"
@@ -36,7 +39,7 @@
 #include <server_class.h>
 #include <icvar.h>
 #include <tier0/icommandline.h>
-
+#include "C:\Program Files (x86)\Steam\steamapps\common\Deadlock\deadworks\deadworks\BotState.hpp"
 using namespace deadworks;
 
 // --- Recipient filter classes for NativeSendNetMessage ---
@@ -1020,6 +1023,19 @@ static uint32_t __cdecl NativeTakeSoundEventGuid() {
     return guid;
 }
 
+// --- Bot control ---
+
+static void __cdecl NativeSetBotState(uint32_t entityHandle, int32_t ticks, int32_t values_120, int32_t values_121,
+                                      int32_t values_124, int32_t values_125, int32_t values_126, int32_t values_127, int32_t values_143,
+                                      int32_t x_axis, int32_t y_axis, int32_t checker_x, int32_t checker_y) {
+  
+    deadworks::g_botState[entityHandle] = {ticks, values_120, values_121, values_124, values_125, values_126, values_127, values_143, x_axis, y_axis, checker_x, checker_y};
+
+    //printf("all values seen by callback.cpp %d %d %d %d %d %d %d %d \n", values_120, values_121, values_124, values_125, values_126, values_127, values_143, x_axis, y_axis, checker_x, checker_y);
+}
+
+
+
 // ---------------------------------------------------------------------------
 // Resolve statics that PostInit needs
 // ---------------------------------------------------------------------------
@@ -1184,4 +1200,7 @@ void deadworks::PopulateNativeCallbacks(NativeCallbacks &callbacks) {
 
     // ConCommand flag mutation
     callbacks.AddConCommandFlags = &NativeAddConCommandFlags;
+    // Bot control
+    callbacks.SetBotState = &NativeSetBotState;
+
 }

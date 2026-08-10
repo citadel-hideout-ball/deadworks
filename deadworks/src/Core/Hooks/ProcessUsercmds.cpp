@@ -4,7 +4,7 @@
 #include "../../SDK/CBaseEntity.hpp"
 
 #include <google/protobuf/message_lite.h>
-
+//#include "C:\Users\jester\Desktop\deadworks_knowledge\dezlock-dump\dezlock-dump-2.0.0\schema-dump\deadlock\sdk\server\_protobuf\CCitadelUserCmdPB.hpp"
 namespace deadworks {
 namespace hooks {
 
@@ -19,6 +19,7 @@ static constexpr size_t kProtobufOffset = 0x10;
 void *__fastcall Hook_ProcessUsercmds(void *pController, void *cmds, int numcmds, unsigned char paused, float margin) {
     auto *entity = static_cast<CBaseEntity *>(reinterpret_cast<CEntityInstance *>(pController));
     int slot = entity->GetRefEHandle().GetEntryIndex() - 1;
+    //printf("[Deadworks PLAYER] Entity: %d ", slot);
 
     if (slot >= 0 && slot < 64 && numcmds > 0) {
         // Build a buffer with all serialized usercmds: [len1][bytes1][len2][bytes2]...
@@ -30,8 +31,11 @@ void *__fastcall Hook_ProcessUsercmds(void *pController, void *cmds, int numcmds
         validCmdIndices.clear();
 
         for (int i = 0; i < numcmds; i++) {
+
             auto *cmdBase = reinterpret_cast<char *>(cmds) + (i * kCUserCmdStride);
+  
             auto *pb = reinterpret_cast<google::protobuf::MessageLite *>(cmdBase + kProtobufOffset);
+           
 
             int size = static_cast<int>(pb->ByteSizeLong());
             if (size <= 0)
@@ -46,12 +50,18 @@ void *__fastcall Hook_ProcessUsercmds(void *pController, void *cmds, int numcmds
                 batchBuf.resize(offset); // rollback on failure
                 continue;
             }
+            
 
+          
+               
+                
+            
             validCmdIndices.push_back(i);
         }
 
         if (!validCmdIndices.empty()) {
             static thread_local uint8_t outBuf[65536];
+            
             int outLen = 0;
 
             g_Deadworks.OnPre_ProcessUsercmds(slot, batchBuf.data(),
@@ -63,6 +73,7 @@ void *__fastcall Hook_ProcessUsercmds(void *pController, void *cmds, int numcmds
             // If managed code returned modified bytes, deserialize back into native protos
             if (outLen > 0) {
                 int offset = 0;
+                
                 for (size_t idx = 0; idx < validCmdIndices.size() && offset + 4 <= outLen; idx++) {
                     int len;
                     memcpy(&len, outBuf + offset, 4);
