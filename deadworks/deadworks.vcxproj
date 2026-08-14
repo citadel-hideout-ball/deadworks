@@ -241,6 +241,7 @@ if not "$(DeadlockDir)"=="" if exist "$(TargetDir)$(TargetName).pdb" copy /Y "$(
     <ClInclude Include="..\protobuf\usercmd.pb.h" />
     <ClInclude Include="BotState.hpp" />
     <ClInclude Include="englinedispatch.hpp" />
+    <ClInclude Include="src\Core\Hooks\bothook.hpp" />
     <ClInclude Include="src\pch.hpp" />
     <ClInclude Include="src\Hosting\DotNetHost.hpp" />
     <ClInclude Include="src\Core\Hooks\CoreHooks.hpp" />
