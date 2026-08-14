@@ -196,6 +196,10 @@
 		"SubclassRegistry::GlobalRef": {
 			"library": "server.dll",
 			"windows": "48 8B 0D ?? ?? ?? ?? BB ?? ?? ?? ?? 8B D3 4D 8B C7"
+		},
+		"bot:puppetcommand": {
+			"library": "server.dll",
+			"windows": "48 89 5C 24 ?? 48 89 4C 24 ?? 55 57"
 		}
 		
 
