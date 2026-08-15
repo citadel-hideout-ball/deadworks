@@ -24,7 +24,7 @@ char __fastcall Hook_Puppet_bot_inside_llm(__int64 pControllerCtx, __int64 UserC
 
     uintptr_t pEntityPointer = *reinterpret_cast<uintptr_t *>(pControllerCtx + 24);
     auto *pEntity = reinterpret_cast<CBaseEntity *>(pEntityPointer);
-    int handle = pEntity->GetRefEHandle().GetEntryIndex() - 1;
+    int handle = pEntity->GetRefEHandle().GetEntryIndex() ;
     // a3 =0x7F800000; //this happens when we mimic so keep it here just for the future
      if (pEntityPointer == 0 || pEntityPointer == (uintptr_t)-4360) {
         return g_PuppetBotInsideLlm.thiscall<char>(pControllerCtx, UserCmd, a3);
