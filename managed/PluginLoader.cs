@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Google.Protobuf;
 using DeadworksManaged.Api;
+using DeadworksManaged.Api.UI;
+using DeadworksManaged.Api.Utils;
 
 namespace DeadworksManaged;
 
@@ -90,9 +92,11 @@ internal static partial class PluginLoader
         DeadworksConfig.Initialize();
         ConfigManager.Initialize();
         ConCommandManager.Initialize();
+        UIBootstrap.Initialize();
         ServerBrowser.Initialize();
         PluginStateManager.Initialize();
         PluginRegistry.Resolve = () => _pluginSnapshot.Select(p => p.Name).ToArray();
+        ContentAddonManager.Initialize(() => _pluginSnapshot);
 
         GameEvents.OnAddListener = OnManualAddListenerWithHandle;
         GameEvents.OnRemoveListener = OnManualRemoveListener;
@@ -249,6 +253,8 @@ internal static partial class PluginLoader
             ConCommandManager.RegisterPlugin(normalizedPath, plugins);
             Commands.CommandRegistration.RegisterPluginCommands(normalizedPath, plugins, _chatCommandRegistry);
         }
+
+        ContentAddonManager.Refresh();
     }
 
     private static void UnloadPlugin(string normalizedPath)
@@ -266,6 +272,9 @@ internal static partial class PluginLoader
             ConCommandManager.UnregisterPlugin(normalizedPath);
             PluginRegistrationTracker.Remove(normalizedPath);
         }
+
+        // Stop the plugin's zones before OnUnload, like its timers below.
+        ZoneRegistry.RemoveOwnedBy(entry.Context);
 
         foreach (var plugin in entry.Plugins)
         {
@@ -285,6 +294,8 @@ internal static partial class PluginLoader
         }
 
         entry.Context.Unload();
+
+        ContentAddonManager.Refresh();
     }
 
     // --- File watcher ---
@@ -389,6 +400,26 @@ internal static partial class PluginLoader
         return result;
     }
 
+    /// <summary>Any plugin returning false vetoes. Every plugin is still invoked; not a HookResult-style max, a plain AND.</summary>
+    private static bool DispatchToPluginsAllAllow(Func<IDeadworksPlugin, bool> invoke, string methodName)
+    {
+        var snapshot = _pluginSnapshot;
+        var allow = true;
+        foreach (var plugin in snapshot)
+        {
+            try
+            {
+                if (!invoke(plugin))
+                    allow = false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[PluginLoader] {plugin.Name}.{methodName} threw: {ex.Message}");
+            }
+        }
+        return allow;
+    }
+
     // --- Plugin lifecycle dispatchers ---
 
     public static void DispatchPrecacheResources()
@@ -397,34 +428,21 @@ internal static partial class PluginLoader
     public static void DispatchStartupServer()
     {
         TimerRegistry.CancelAllMapChangeTimers();
-        ServerBrowser.OnStartupServer();
+        ContentAddonManager.OnStartupServer();
         DispatchToPlugins(p => p.OnStartupServer(), nameof(IDeadworksPlugin.OnStartupServer));
     }
 
     public static void DispatchGameFrame(bool simulating, bool firstTick, bool lastTick)
     {
         TimerEngine.OnTick();
+        UI.Tick();
+        if (simulating)
+            ZoneRegistry.Tick();
         DispatchToPlugins(p => p.OnGameFrame(simulating, firstTick, lastTick), nameof(IDeadworksPlugin.OnGameFrame));
     }
 
     public static bool DispatchClientConnect(ClientConnectEvent args)
-    {
-        var snapshot = _pluginSnapshot;
-        bool allowed = true;
-        foreach (var plugin in snapshot)
-        {
-            try
-            {
-                if (!plugin.OnClientConnect(args))
-                    allowed = false;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[PluginLoader] {plugin.Name}.OnClientConnect threw: {ex.Message}");
-            }
-        }
-        return allowed;
-    }
+        => DispatchToPluginsAllAllow(p => p.OnClientConnect(args), nameof(IDeadworksPlugin.OnClientConnect));
 
     public static void DispatchClientPutInServer(ClientPutInServerEvent args)
         => DispatchToPlugins(p => p.OnClientPutInServer(args), nameof(IDeadworksPlugin.OnClientPutInServer));
@@ -467,6 +485,9 @@ internal static partial class PluginLoader
     public static void DispatchEntityEndTouch(EntityTouchEvent args)
         => DispatchToPlugins(p => p.OnEntityEndTouch(args), nameof(IDeadworksPlugin.OnEntityEndTouch));
 
+    public static void DispatchModifierEvent(ModifierEvent args)
+        => DispatchToPlugins(p => p.OnModifierEvent(args), nameof(IDeadworksPlugin.OnModifierEvent));
+
     public static void DispatchAbilityAttempt(AbilityAttemptEvent args)
         => DispatchToPlugins(p => p.OnAbilityAttempt(args), nameof(IDeadworksPlugin.OnAbilityAttempt));
 
@@ -481,6 +502,12 @@ internal static partial class PluginLoader
 
     public static void DispatchPawnHeroInitialized(CCitadelPlayerPawn pawn)
         => DispatchToPlugins(p => p.OnPawnHeroInitialized(pawn), nameof(IDeadworksPlugin.OnPawnHeroInitialized));
+
+    public static void DispatchGameStateChanged(EGameState newState)
+        => DispatchToPlugins(p => p.OnGameStateChanged(newState), nameof(IDeadworksPlugin.OnGameStateChanged));
+
+    public static bool DispatchShouldAllowGameStateChange(EGameState currentState, EGameState newState)
+        => DispatchToPluginsAllAllow(p => p.OnGameStateChanging(currentState, newState), nameof(IDeadworksPlugin.OnGameStateChanging));
 
     public static void UnloadAll()
     {
@@ -509,10 +536,12 @@ internal static partial class PluginLoader
 
         ConCommandManager.Clear();
         PluginRegistrationTracker.Clear();
+        GameRules.SetWaitingForPlayersRoster(0, 0);
 
         // Dispose all timer services and reset engine
         TimerRegistry.Clear();
         TimerEngine.Reset();
+        ZoneRegistry.Clear();
 
         foreach (var entry in entries)
         {

@@ -13,6 +13,8 @@
 #include "Hooks/PostEventAbstract.hpp"
 #include "Hooks/CCitadelPlayerPawn.hpp"
 #include "Hooks/BuildGameSessionManifest.hpp"
+#include "Hooks/ChangeGameState.hpp"
+#include "Hooks/AreAllLobbyPlayersConnected.hpp"
 #include "Hooks/CCitadelPlayerController.hpp"
 #include "Hooks/EntityIO.hpp"
 #include "Hooks/TraceShape.hpp"
@@ -22,6 +24,7 @@
 #include "Hooks/ReplyConnection.hpp"
 #include "Hooks/CheckTransmit.hpp"
 #include "Hooks/InitializeHeroOnPawn.hpp"
+#include "Hooks/FireModifierEvent.hpp"
 #include "A2SPatch.hpp"
 
 #include "../Memory/MemoryDataLoader.hpp"
@@ -226,6 +229,12 @@ void Deadworks::PostInit() {
     HookInline(hooks::g_BuildGameSessionManifest,
                "CCitadelGameRules::BuildGameSessionManifest",
                &hooks::Hook_BuildGameSessionManifest);
+    HookInline(hooks::g_ChangeGameState,
+               "CCitadelGameRules::ChangeGameState",
+               &hooks::Hook_ChangeGameState);
+    HookInline(hooks::g_AreAllLobbyPlayersConnected,
+               "AreAllLobbyPlayersConnected",
+               &hooks::Hook_AreAllLobbyPlayersConnected);
     HookInline(hooks::g_TraceShape,
                "TraceShape",
                &hooks::Hook_TraceShape);
@@ -251,6 +260,9 @@ void Deadworks::PostInit() {
     HookInline(hooks::g_InitializeHeroOnPawn,
                "CCitadelPlayerPawn::InitializeHeroOnPawn",
                &hooks::Hook_InitializeHeroOnPawn);
+    HookInline(hooks::g_FireModifierEvent,
+               "FireModifierEvent",
+               &hooks::Hook_FireModifierEvent);
 
     // Enable A2S_INFO responses on community servers
     A2SPatch::Apply();
@@ -446,6 +458,17 @@ void Deadworks::OnBuildGameSessionManifest(void *manifest) {
     g_pCurrentManifest = nullptr;
 }
 
+void Deadworks::OnGameStateChanged(int newState) {
+    if (m_managed.onGameStateChanged)
+        m_managed.onGameStateChanged(newState);
+}
+
+bool Deadworks::ShouldAllowGameStateChange(int currentState, int newState) {
+    if (!m_managed.shouldAllowGameStateChange)
+        return true;
+    return m_managed.shouldAllowGameStateChange(currentState, newState) != 0;
+}
+
 void Deadworks::On_ISource2Server_GameFrame(bool simulating, bool bFirstTick, bool bLastTick) {
     // Poll for fully-connected transitions
     if (m_managed.onClientFullConnect) {
@@ -551,6 +574,13 @@ void Deadworks::OnStartTouch(CBaseEntity *entity, CBaseEntity *other) {
 void Deadworks::OnEndTouch(CBaseEntity *entity, CBaseEntity *other) {
     if (m_managed.onEntityEndTouch && entity && other)
         m_managed.onEntityEndTouch(entity, other);
+}
+
+void Deadworks::OnPre_FireModifierEvent(EModifierEvent event, CBaseEntity *caster, CBaseEntity *target,
+                                      CBaseEntity *castEntity, void *eventData) {
+    // All entity arguments may legitimately be null (the native handles a null caster), so forward as-is.
+    if (m_managed.onModifierEvent)
+        m_managed.onModifierEvent(static_cast<uint32_t>(event), caster, target, castEntity, eventData);
 }
 
 int Deadworks::OnEntityAcceptInputPre(const char *className, const char *inputName,

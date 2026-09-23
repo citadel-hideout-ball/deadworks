@@ -39,7 +39,12 @@ struct NativeCallbacks {
     void *(__cdecl *GameEventGetPlayerController)(void *event, const char *key);
     void *(__cdecl *GameEventGetPlayerPawn)(void *event, const char *key);
     uint32_t(__cdecl *GameEventGetEHandle)(void *event, const char *key);
-    void(__cdecl *SendNetMessage)(int msgId, const uint8_t *protoBytes, int protoLen, uint64_t recipientMask);
+    // bufType is NetChannelBufType_t: BUF_UNRELIABLE = 0, BUF_RELIABLE = 1.
+    // Unreliable costs nothing on overflow (the packet is simply dropped),
+    // whereas overflowing the reliable stream disconnects the client with
+    // NETWORK_DISCONNECT_RELIABLEOVERFLOW — so best-effort traffic should not
+    // be sent reliably just because it is convenient.
+    void(__cdecl *SendNetMessage)(int msgId, const uint8_t *protoBytes, int protoLen, uint64_t recipientMask, int bufType);
     void(__cdecl *ClientCommand)(int slot, const char *command);
     void(__cdecl *RemoveEntity)(void *entity);
     void(__cdecl *SetPawn)(void *controller, void *pawn, uint8_t bRetainOldPawnTeam, uint8_t bCopyMovementState, uint8_t bAllowTeamMismatch, uint8_t bPreserveMovementState);
@@ -80,7 +85,7 @@ struct NativeCallbacks {
     void(__cdecl *FreeGameEvent)(void *event);
     void(__cdecl *ResetHero)(void *pawn, uint8_t bReset);
     void *(__cdecl *GetHeroData)(const char *heroName);
-    void(__cdecl *ChangeTeam)(void *controller, int32_t teamNum);
+    void(__cdecl *ChangeTeam)(void *controller, int32_t teamNum, uint8_t bKeepHero);
     void(__cdecl *SelectHero)(void *controller, const char *heroName);
     int32_t(__cdecl *GetUtlVectorSize)(void *vec);
     void *(__cdecl *GetUtlVectorData)(void *vec);
@@ -93,6 +98,7 @@ struct NativeCallbacks {
     void *(__cdecl *CreateDamageInfo)(void *inflictor, void *attacker, void *ability, float damage, int32_t damageType);
     void(__cdecl *DestroyDamageInfo)(void *info);
     void(__cdecl *TakeDamage)(void *victim, void *info);
+    void(__cdecl *ApplyDamage)(void *victim, void *info);
     void(__cdecl *PrecacheHero)(const char *heroName);
     void(__cdecl *RegisterConCommand)(const char *name, const char *description, uint64_t flags);
     void(__cdecl *UnregisterConCommand)(const char *name);
@@ -138,6 +144,30 @@ struct NativeCallbacks {
     void(__cdecl *VariantToVector)(const void *variantPtr, float *outXYZW);  // populates 4 floats; zero-pads unused components
     uint32_t(__cdecl *VariantToColor)(const void *variantPtr);  // packed RGBA (R in low byte)
     uint8_t(__cdecl *AddConCommandFlags)(const char *name, uint64_t flags);
+    // Item imbuement — see the "Item imbuement" block in NativeAbility.cpp.
+    int32_t(__cdecl *GetItemImbueEffects)(const char *itemName);
+    uint8_t(__cdecl *CanImbueAbility)(void *targetAbility, const char *itemName);
+    uint8_t(__cdecl *ImbueAbility)(void *item, void *targetAbility);
+    // Game state — see Hooks/ChangeGameState.hpp and Hooks/AreAllLobbyPlayersConnected.hpp.
+    void(__cdecl *ChangeGameState)(void *gameRules, int32_t newState);
+    void(__cdecl *SetWaitingForPlayersRoster)(uint32_t readyCount, uint32_t totalCount);
+    // Pawn force-respawn — see NativeForceRespawn in NativeHero.cpp.
+    void(__cdecl *ForceRespawn)(void *pawn, uint8_t bReleaseButtons);
+    // Fake clients — see NativeCreateFakeClient. Returns the player slot, or -1.
+    int32_t(__cdecl *CreateFakeClient)(const char *name);
+    // Entity movement — see the "Entity movement" block in NativeCallbacks.cpp.
+    void(__cdecl *SetMoveType)(void *entity, uint8_t moveType);
+    void(__cdecl *SetGravityScale)(void *entity, float scale);
+    // 1 when the entity's class is baseClassName or derives from it.
+    uint8_t(__cdecl *EntityDerivesFrom)(void *entity, const char *baseClassName);
+    // ConVar string set. Returns 1 if the engine accepted (parsed) the value.
+    uint8_t(__cdecl *SetConVarString)(uint64_t handle, const char *value);
+    // ConVar bool get, converted from the cvar's own type — see NativeGetConVarBool.
+    uint8_t(__cdecl *GetConVarBool)(uint64_t handle);
+    // Ends an ability's cooldown and refills its charges, like the Refresher item.
+    void(__cdecl *ResetAbilityCooldown)(void *ability);
+    // Most charges an ability can hold, 0 if it doesn't use charges.
+    int32_t(__cdecl *GetAbilityMaxCharges)(void *ability);
 };
 
 void PopulateNativeCallbacks(NativeCallbacks &callbacks);

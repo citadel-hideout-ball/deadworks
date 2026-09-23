@@ -50,7 +50,7 @@ public sealed unsafe class CCitadelPlayerPawn : CBasePlayerPawn {
 	}
 
 	private static readonly SchemaAccessor<Vector3> _clientCamera = new("CCitadelPlayerPawn"u8, "m_angClientCamera"u8);
-	/// <summary>Client camera angles for SourceTV/spectating.</summary>
+	/// <summary>Which way the player's camera is facing. Save this to restore their view later with <see cref="TeleportWithView"/>.</summary>
 	public Vector3 CameraAngles => _clientCamera.Get(Handle);
 
 	/// <summary>Raw server-side view angles from CUserCmd (v_angle). Full float precision, no quantization.</summary>
@@ -71,6 +71,24 @@ public sealed unsafe class CCitadelPlayerPawn : CBasePlayerPawn {
 	private static readonly SchemaArrayAccessor<int> _currencies = new("CCitadelPlayerPawn"u8, "m_nCurrencies"u8);
 	public int GetCurrency(ECurrencyType type) => _currencies.Get(Handle, (int)type);
 	public void SetCurrency(ECurrencyType type, int value) => _currencies.Set(Handle, (int)type, value);
+
+	/// <summary>
+	/// Moves this hero to <paramref name="position"/> and turns the player's camera to face
+	/// <paramref name="angles"/>. The hero arrives standing still instead of keeping their old speed.
+	/// </summary>
+	/// <example>
+	/// Saving a checkpoint and sending the player back to it later:
+	/// <code>
+	/// var savedPos = pawn.Position;
+	/// var savedView = pawn.CameraAngles;
+	/// // ...
+	/// pawn.TeleportWithView(savedPos, savedView);
+	/// </code>
+	/// </example>
+	public void TeleportWithView(Vector3 position, Vector3 angles) {
+		Teleport(position, velocity: Vector3.Zero);
+		Controller?.SetCameraAngles(angles);
+	}
 
 	/// <summary>Adds or removes currency from this pawn (e.g. gold, ability points). Use negative <paramref name="amount"/> to spend.</summary>
 	public void ModifyCurrency(ECurrencyType type, int amount, ECurrencySource source,
@@ -147,6 +165,29 @@ public sealed unsafe class CCitadelPlayerPawn : CBasePlayerPawn {
 		_heroInitContinuations.Remove(pawnHandle);
 	}
 
+	/// <summary>
+	/// Makes the ability in <paramref name="slot"/> ready to use again straight away, like
+	/// <see cref="CCitadelBaseAbility.ResetCooldown"/>. Returns false if the slot is empty.
+	/// </summary>
+	public bool ResetAbilityCooldown(EAbilitySlot slot) {
+		var ability = AbilityComponent.GetAbilityBySlot(slot);
+		if (ability == null || !ability.IsValid) return false;
+		ability.ResetCooldown();
+		return true;
+	}
+
+	/// <summary>
+	/// Makes all of this hero's abilities ready to use again straight away, like
+	/// <see cref="CCitadelBaseAbility.ResetCooldown"/>. Unlike the Refresher item, this also covers items,
+	/// innates and weapons, not just the hero's abilities and ultimate.
+	/// </summary>
+	public void ResetAllAbilityCooldowns() {
+		if (!IsValid) return;
+		foreach (var ability in AbilityComponent.Abilities)
+			if (ability.IsValid)
+				ability.ResetCooldown();
+	}
+
 	/// <summary>Removes an ability from this pawn by internal ability name. Returns true on success.</summary>
 	public bool RemoveAbility(string abilityName) {
 		Span<byte> utf8 = Utf8.Encode(abilityName, stackalloc byte[Utf8.Size(abilityName)]);
@@ -171,20 +212,111 @@ public sealed unsafe class CCitadelPlayerPawn : CBasePlayerPawn {
 
 	/// <summary>
 	/// Gives an item to this pawn by internal item name (e.g. "upgrade_sprint_booster").
+	/// <para>
+	/// Items that have to be imbued (Echo Shard, Mystic Reverb, ...) are granted unattached by
+	/// this overload and do nothing until imbued - use
+	/// <see cref="AddItem(string, EAbilitySlot, bool)"/> for those.
+	/// </para>
 	/// <param name="itemName">Internal item name.</param>
 	/// <param name="enhanced">Should the enhanced version of the item be given</param>
 	/// Returns the new item entity, or null on failure.
 	/// </summary>
-	public CBaseEntity? AddItem(string itemName, bool enhanced = false) {
+	public CCitadelBaseAbility? AddItem(string itemName, bool enhanced = false) {
 		Span<byte> utf8 = Utf8.Encode(itemName, stackalloc byte[Utf8.Size(itemName)]);
 		fixed (byte* ptr = utf8) {
 			var bits = UpgradeFlags.Owned;
 			if (enhanced) bits |= UpgradeFlags.Enhanced;
 			void* result = NativeInterop.AddItem((void*)Handle, ptr, (int)bits);
-			return result != null ? new CBaseEntity((nint)result) : null;
+			return result != null ? new CCitadelBaseAbility((nint)result) : null;
 		}
 	}
 
+	/// <summary>
+	/// Gives an imbuable item to this pawn and imbues it into the ability in
+	/// <paramref name="imbueSlot"/> - the managed equivalent of <c>giveitem &lt;item&gt; &lt;slot&gt;</c>.
+	/// <para>
+	/// Nothing is granted unless the whole operation can succeed, so a rejected pairing never
+	/// leaves the pawn holding an unattached item. Use
+	/// <see cref="TryAddItem(string, EAbilitySlot, out CCitadelBaseAbility, bool)"/> when you
+	/// need to know <em>why</em> it failed.
+	/// </para>
+	/// <param name="itemName">Internal item name, e.g. "upgrade_echo_shard".</param>
+	/// <param name="imbueSlot">
+	/// Ability to imbue into. The four imbuable slots are <see cref="EAbilitySlot.Signature1"/>
+	/// through <see cref="EAbilitySlot.Signature4"/> (indices 0-3).
+	/// </param>
+	/// <param name="enhanced">Should the enhanced version of the item be given</param>
+	/// Returns the new item entity, or null on failure.
+	/// </summary>
+	public CCitadelBaseAbility? AddItem(string itemName, EAbilitySlot imbueSlot, bool enhanced = false) {
+		TryAddItem(itemName, imbueSlot, out var item, enhanced);
+		return item;
+	}
+
+	/// <summary>
+	/// <see cref="AddItem(string, EAbilitySlot, bool)"/> with a reason on failure.
+	/// <paramref name="item"/> is non-null only when the result is <see cref="ImbueResult.Success"/>.
+	/// </summary>
+	public ImbueResult TryAddItem(string itemName, EAbilitySlot imbueSlot, out CCitadelBaseAbility? item, bool enhanced = false) {
+		item = null;
+
+		if (!ItemInfo.CanBeImbued(itemName))
+			return ItemInfo.Exists(itemName) ? ImbueResult.ItemNotImbuable : ImbueResult.UnknownItem;
+
+		var target = AbilityComponent.GetAbilityBySlot(imbueSlot);
+		if (target == null) return ImbueResult.NoAbilityInSlot;
+		if (!target.CanBeImbuedBy(itemName)) return ImbueResult.AbilityRejected;
+
+		// Validated above, so this only fails on grant-side problems (already owned, no slot).
+		var granted = AddItem(itemName, enhanced);
+		if (granted == null) return ImbueResult.GrantFailed;
+
+		if (NativeInterop.ImbueAbility((void*)granted.Handle, (void*)target.Handle) == 0) {
+			// The native runs the same check we already passed, so this is unreachable in
+			// practice - undo the grant anyway so the all-or-nothing contract always holds.
+			RemoveItem(itemName);
+			return ImbueResult.AbilityRejected;
+		}
+
+		item = granted;
+		return ImbueResult.Success;
+	}
+
+	/// <summary>
+	/// Imbues an item this pawn already owns into the ability in <paramref name="slot"/>.
+	/// Imbuing into an ability the item is already imbued into is a no-op that reports
+	/// <see cref="ImbueResult.Success"/>.
+	/// </summary>
+	public ImbueResult ImbueItem(string itemName, EAbilitySlot slot) {
+		var owned = AbilityComponent.FindAbilityByName(itemName);
+		if (owned == null)
+			return ItemInfo.Exists(itemName) ? ImbueResult.ItemNotOwned : ImbueResult.UnknownItem;
+		return ImbueItem(owned, slot);
+	}
+
+	/// <summary>
+	/// Imbues an item entity this pawn already owns into the ability in <paramref name="slot"/>.
+	/// </summary>
+	public ImbueResult ImbueItem(CCitadelBaseAbility item, EAbilitySlot slot) {
+		if (!item.CanBeImbued) return ImbueResult.ItemNotImbuable;
+
+		var target = AbilityComponent.GetAbilityBySlot(slot);
+		if (target == null) return ImbueResult.NoAbilityInSlot;
+
+		return NativeInterop.ImbueAbility((void*)item.Handle, (void*)target.Handle) != 0
+			? ImbueResult.Success
+			: ImbueResult.AbilityRejected;
+	}
+
+	/// <summary>
+	/// True when <paramref name="itemName"/> can be imbued into the ability this pawn has in
+	/// <paramref name="slot"/>. False for non-imbuable items, empty slots and pairings the game
+	/// rejects (an ultimate-restricted item aimed at the ultimate, an active item aimed at a passive).
+	/// </summary>
+	public bool CanImbue(string itemName, EAbilitySlot slot) {
+		var target = AbilityComponent.GetAbilityBySlot(slot);
+		return target != null && target.CanBeImbuedBy(itemName);
+	}
 
 	/// <summary>
 	/// Removes an item from this pawn by name, using the ability removal path.

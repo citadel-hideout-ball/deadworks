@@ -30,7 +30,8 @@ internal static unsafe class NativeInterop
 	public static delegate* unmanaged[Cdecl]<void*, byte*, void*> GameEventGetPlayerController => (delegate* unmanaged[Cdecl]<void*, byte*, void*>)_cb.GameEventGetPlayerController;
 	public static delegate* unmanaged[Cdecl]<void*, byte*, void*> GameEventGetPlayerPawn => (delegate* unmanaged[Cdecl]<void*, byte*, void*>)_cb.GameEventGetPlayerPawn;
 	public static delegate* unmanaged[Cdecl]<void*, byte*, uint> GameEventGetEHandle => (delegate* unmanaged[Cdecl]<void*, byte*, uint>)_cb.GameEventGetEHandle;
-	public static delegate* unmanaged[Cdecl]<int, byte*, int, ulong, void> SendNetMessage => (delegate* unmanaged[Cdecl]<int, byte*, int, ulong, void>)_cb.SendNetMessage;
+	/// <summary>Last parameter is NetChannelBufType_t: 0 = BUF_UNRELIABLE, 1 = BUF_RELIABLE.</summary>
+	public static delegate* unmanaged[Cdecl]<int, byte*, int, ulong, int, void> SendNetMessage => (delegate* unmanaged[Cdecl]<int, byte*, int, ulong, int, void>)_cb.SendNetMessage;
 	public static delegate* unmanaged[Cdecl]<int, byte*, void> ClientCommand => (delegate* unmanaged[Cdecl]<int, byte*, void>)_cb.ClientCommand;
 	public static delegate* unmanaged[Cdecl]<void*, void> RemoveEntity => (delegate* unmanaged[Cdecl]<void*, void>)_cb.RemoveEntity;
 	public static delegate* unmanaged[Cdecl]<void*, void*, byte, byte, byte, byte, void> SetPawn => (delegate* unmanaged[Cdecl]<void*, void*, byte, byte, byte, byte, void>)_cb.SetPawn;
@@ -70,7 +71,7 @@ internal static unsafe class NativeInterop
 	public static delegate* unmanaged[Cdecl]<void*, void> FreeGameEvent => (delegate* unmanaged[Cdecl]<void*, void>)_cb.FreeGameEvent;
 	public static delegate* unmanaged[Cdecl]<void*, byte, void> ResetHero => (delegate* unmanaged[Cdecl]<void*, byte, void>)_cb.ResetHero;
 	public static delegate* unmanaged[Cdecl]<byte*, void*> GetHeroData => (delegate* unmanaged[Cdecl]<byte*, void*>)_cb.GetHeroData;
-	public static delegate* unmanaged[Cdecl]<void*, int, void> ChangeTeam => (delegate* unmanaged[Cdecl]<void*, int, void>)_cb.ChangeTeam;
+	public static delegate* unmanaged[Cdecl]<void*, int, byte, void> ChangeTeam => (delegate* unmanaged[Cdecl]<void*, int, byte, void>)_cb.ChangeTeam;
 	public static delegate* unmanaged[Cdecl]<void*, byte*, void> SelectHero => (delegate* unmanaged[Cdecl]<void*, byte*, void>)_cb.SelectHero;
 	public static delegate* unmanaged[Cdecl]<void*, int> GetUtlVectorSize => (delegate* unmanaged[Cdecl]<void*, int>)_cb.GetUtlVectorSize;
 	public static delegate* unmanaged[Cdecl]<void*, void*> GetUtlVectorData => (delegate* unmanaged[Cdecl]<void*, void*>)_cb.GetUtlVectorData;
@@ -83,6 +84,7 @@ internal static unsafe class NativeInterop
 	public static delegate* unmanaged[Cdecl]<void*, void*, void*, float, int, void*> CreateDamageInfo => (delegate* unmanaged[Cdecl]<void*, void*, void*, float, int, void*>)_cb.CreateDamageInfo;
 	public static delegate* unmanaged[Cdecl]<void*, void> DestroyDamageInfo => (delegate* unmanaged[Cdecl]<void*, void>)_cb.DestroyDamageInfo;
 	public static delegate* unmanaged[Cdecl]<void*, void*, void> TakeDamage => (delegate* unmanaged[Cdecl]<void*, void*, void>)_cb.TakeDamage;
+	public static delegate* unmanaged[Cdecl]<void*, void*, void> ApplyDamage => (delegate* unmanaged[Cdecl]<void*, void*, void>)_cb.ApplyDamage;
 	public static delegate* unmanaged[Cdecl]<byte*, void> PrecacheHero => (delegate* unmanaged[Cdecl]<byte*, void>)_cb.PrecacheHero;
 	public static delegate* unmanaged[Cdecl]<byte*, byte*, ulong, void> RegisterConCommand => (delegate* unmanaged[Cdecl]<byte*, byte*, ulong, void>)_cb.RegisterConCommand;
 	public static delegate* unmanaged[Cdecl]<byte*, void> UnregisterConCommand => (delegate* unmanaged[Cdecl]<byte*, void>)_cb.UnregisterConCommand;
@@ -105,11 +107,15 @@ internal static unsafe class NativeInterop
 	public static delegate* unmanaged[Cdecl]<void*> GetGlobalVars => (delegate* unmanaged[Cdecl]<void*>)_cb.GetGlobalVars;
 	public static delegate* unmanaged[Cdecl]<nint, void> SetEngineLogCallback => (delegate* unmanaged[Cdecl]<nint, void>)_cb.SetEngineLogCallback;
 	public static delegate* unmanaged[Cdecl]<void*, int, void> SetUpgradeBits => (delegate* unmanaged[Cdecl]<void*, int, void>)_cb.SetUpgradeBits;
+	public static delegate* unmanaged[Cdecl]<void*, void> ResetAbilityCooldown => (delegate* unmanaged[Cdecl]<void*, void>)_cb.ResetAbilityCooldown;
+	public static delegate* unmanaged[Cdecl]<void*, int> GetAbilityMaxCharges => (delegate* unmanaged[Cdecl]<void*, int>)_cb.GetAbilityMaxCharges;
 	public static delegate* unmanaged[Cdecl]<byte*, void> SetServerAddons => (delegate* unmanaged[Cdecl]<byte*, void>)_cb.SetServerAddons;
 	public static delegate* unmanaged[Cdecl]<byte*, byte*, int, byte> AddFileSystemSearchPath => (delegate* unmanaged[Cdecl]<byte*, byte*, int, byte>)_cb.AddFileSystemSearchPath;
 	public static delegate* unmanaged[Cdecl]<ulong, int> GetConVarInt => (delegate* unmanaged[Cdecl]<ulong, int>)_cb.GetConVarInt;
 	public static delegate* unmanaged[Cdecl]<ulong, float> GetConVarFloat => (delegate* unmanaged[Cdecl]<ulong, float>)_cb.GetConVarFloat;
 	public static delegate* unmanaged[Cdecl]<ulong, byte*> GetConVarString => (delegate* unmanaged[Cdecl]<ulong, byte*>)_cb.GetConVarString;
+	public static delegate* unmanaged[Cdecl]<ulong, byte*, byte> SetConVarString => (delegate* unmanaged[Cdecl]<ulong, byte*, byte>)_cb.SetConVarString;
+	public static delegate* unmanaged[Cdecl]<ulong, byte> GetConVarBool => (delegate* unmanaged[Cdecl]<ulong, byte>)_cb.GetConVarBool;
 	public static delegate* unmanaged[Cdecl]<byte*, byte> HasCommandLineParm => (delegate* unmanaged[Cdecl]<byte*, byte>)_cb.HasCommandLineParm;
 	public static delegate* unmanaged[Cdecl]<void*, byte*, byte*, void> EKVSetStringToken => (delegate* unmanaged[Cdecl]<void*, byte*, byte*, void>)_cb.EKVSetStringToken;
 	public static delegate* unmanaged[Cdecl]<byte*, uint*, byte*> ResolveDesignerName => (delegate* unmanaged[Cdecl]<byte*, uint*, byte*>)_cb.ResolveDesignerName;
@@ -129,4 +135,24 @@ internal static unsafe class NativeInterop
 	public static delegate* unmanaged[Cdecl]<void*, float*, void> VariantToVector => (delegate* unmanaged[Cdecl]<void*, float*, void>)_cb.VariantToVector;
 	public static delegate* unmanaged[Cdecl]<void*, uint> VariantToColor => (delegate* unmanaged[Cdecl]<void*, uint>)_cb.VariantToColor;
 	public static delegate* unmanaged[Cdecl]<byte*, ulong, byte> AddConCommandFlags => (delegate* unmanaged[Cdecl]<byte*, ulong, byte>)_cb.AddConCommandFlags;
+
+	// Item imbuement
+	public static delegate* unmanaged[Cdecl]<byte*, int> GetItemImbueEffects => (delegate* unmanaged[Cdecl]<byte*, int>)_cb.GetItemImbueEffects;
+	public static delegate* unmanaged[Cdecl]<void*, byte*, byte> CanImbueAbility => (delegate* unmanaged[Cdecl]<void*, byte*, byte>)_cb.CanImbueAbility;
+	public static delegate* unmanaged[Cdecl]<void*, void*, byte> ImbueAbility => (delegate* unmanaged[Cdecl]<void*, void*, byte>)_cb.ImbueAbility;
+
+	// Game state
+	public static delegate* unmanaged[Cdecl]<void*, int, void> ChangeGameState => (delegate* unmanaged[Cdecl]<void*, int, void>)_cb.ChangeGameState;
+	public static delegate* unmanaged[Cdecl]<uint, uint, void> SetWaitingForPlayersRoster => (delegate* unmanaged[Cdecl]<uint, uint, void>)_cb.SetWaitingForPlayersRoster;
+
+	// Pawn force-respawn
+	public static delegate* unmanaged[Cdecl]<void*, byte, void> ForceRespawn => (delegate* unmanaged[Cdecl]<void*, byte, void>)_cb.ForceRespawn;
+
+	// Fake clients
+	public static delegate* unmanaged[Cdecl]<byte*, int> CreateFakeClient => (delegate* unmanaged[Cdecl]<byte*, int>)_cb.CreateFakeClient;
+
+	// Entity movement and class checks
+	public static delegate* unmanaged[Cdecl]<void*, byte, void> SetMoveType => (delegate* unmanaged[Cdecl]<void*, byte, void>)_cb.SetMoveType;
+	public static delegate* unmanaged[Cdecl]<void*, float, void> SetGravityScale => (delegate* unmanaged[Cdecl]<void*, float, void>)_cb.SetGravityScale;
+	public static delegate* unmanaged[Cdecl]<void*, byte*, byte> EntityDerivesFrom => (delegate* unmanaged[Cdecl]<void*, byte*, byte>)_cb.EntityDerivesFrom;
 }
